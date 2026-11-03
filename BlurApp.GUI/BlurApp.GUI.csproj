@@ -6,6 +6,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
+
+  <PropertyGroup>
+    <NativeBlurDll>$(MSBuildProjectDirectory)\..\BlurCpp.Library\x64\$(Configuration)\BlurCpp.Library.dll</NativeBlurDll>
+  </PropertyGroup>
+
+  <Target Name="CopyBlurCppLibrary" AfterTargets="Build" Condition="Exists('$(NativeBlurDll)')">
+    <Copy SourceFiles="$(NativeBlurDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

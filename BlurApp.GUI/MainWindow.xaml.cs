@@ -12,6 +12,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 
 using System.Text;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -27,6 +28,16 @@ namespace BlurApp.GUI
 
     public partial class MainWindow : Window
     {
+        [DllImport("BlurCpp.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "Process")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ProcessNative(
+            [In] byte[] src,
+            [Out] byte[] result,
+            int width,
+            int height,
+            int index_start,
+            int index_end);
+
         public MainWindow()
         {
             InitializeComponent();
@@ -122,12 +133,10 @@ namespace BlurApp.GUI
         private static byte[] Process(byte[] src, int width, int height)
         {
             var result = new byte[4 * width * height];
-            for ( int i = 0; i < 4 * width * height; i += 4 )
+
+            if (!ProcessNative(src, result, width, height, 0, 4 * width * height))
             {
-                result[i] = (byte)(255 - src[i]);           // B
-                result[i + 1] = (byte)(255 - src[i + 1]);   // G
-                result[i + 2] = (byte)(255 - src[i + 2]);   // R
-                result[i + 3] = (byte)255;                  // A
+                throw new InvalidOperationException("The C++ image processing DLL rejected the input.");
             }
 
             return result;
