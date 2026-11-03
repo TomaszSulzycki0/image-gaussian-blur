@@ -1,4 +1,19 @@
-﻿<Application x:Class="BlurApp.GUI.App"
+﻿<!--
+//////////////////////////////////////////////////////////////////////////////////////
+//                                                                                  //
+// Autor: Tomasz Sulżycki                                                           //
+// Data: 03.11.2026                                                                 //
+// Rok: 2026/2027                                                                   //
+// Semestr: 5                                                                       //
+//                                                                                  //
+// Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
+// Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
+// Wersja: 1.0                                                                      //
+//                                                                                  //
+//////////////////////////////////////////////////////////////////////////////////////
+-->
+    
+<Application x:Class="BlurApp.GUI.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:BlurApp.GUI"
