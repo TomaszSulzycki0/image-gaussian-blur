@@ -1,0 +1,13 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="BlurApp.GUI/BlurApp.GUI.csproj">
+    <BuildDependency Project="BlurAsm.Library/BlurAsm.Library.vcxproj" />
+    <BuildDependency Project="BlurCpp.Library/BlurCpp.Library.vcxproj" />
+  </Project>
+  <Project Path="BlurAsm.Library/BlurAsm.Library.vcxproj" Id="58d1635c-c810-4735-83f9-a5300c269b48" />
+  <Project Path="BlurCpp.Library/BlurCpp.Library.vcxproj" Id="750b7868-6fe0-40e8-b19b-d00f8b8392cd" />
+</Solution>
