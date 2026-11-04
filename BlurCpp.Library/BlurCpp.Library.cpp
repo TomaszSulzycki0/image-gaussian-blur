@@ -1,3 +1,16 @@
+//////////////////////////////////////////////////////////////////////////////////////
+//                                                                                  //
+// Autor: Tomasz Sulżycki                                                           //
+// Data: 03.11.2026                                                                 //
+// Rok: 2026/2027                                                                   //
+// Semestr: 5                                                                       //
+//                                                                                  //
+// Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
+// Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
+// Wersja: 1.3                                                                      //
+//                                                                                  //
+//////////////////////////////////////////////////////////////////////////////////////
+
 #include "pch.h"
 #include "BlurCpp.Library.h"
 
@@ -9,19 +22,16 @@ BOOL __cdecl GaussianHorizontalPass(
 	int kernel_size,
 	int width,
 	int height,
-	int index_start,
-	int index_end)
+	int row_start,
+	int row_end)
 {
 	const int image_byte_count = width * height * 4;
-	if (index_end > image_byte_count || index_start < 0 ||
-		index_start >= index_end || kernel_size <= 0 ||
+	if (row_end > height || row_start < 0 ||
+		row_start >= row_end || kernel_size <= 0 ||
 		kernel_size % 2 == 0)
 	{
 		return FALSE;
 	}
-
-	int row_start = index_start / (width * 4);
-	int row_end = index_end / (width * 4);
 
 	// Loop over all rows assigned to this thread
 	for (int y = row_start; y < row_end; y++)

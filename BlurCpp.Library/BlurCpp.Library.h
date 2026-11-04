@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.0                                                                      //
+// Wersja: 1.3                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 #pragma once
@@ -26,8 +26,8 @@ __declspec(dllexport) BOOL __cdecl GaussianHorizontalPass(
 	int kernel_size,
 	int width,
 	int height,
-	int index_start,
-	int index_end);
+	int row_start,
+	int row_end);
 
 #ifdef __cplusplus
 }

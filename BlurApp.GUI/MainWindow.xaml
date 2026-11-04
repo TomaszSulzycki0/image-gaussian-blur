@@ -8,7 +8,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.0                                                                      //
+// Wersja: 1.3                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 -->
@@ -68,5 +68,6 @@
 
         <!-- Image info text -->
         <TextBlock x:Name="StatusText" Grid.ColumnSpan="3" Grid.Row="2" Margin="0,8,0,0" Foreground="Red" />
+        
     </Grid>
 </Window>

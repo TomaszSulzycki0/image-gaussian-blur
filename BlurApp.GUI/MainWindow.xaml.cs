@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.0                                                                      //
+// Wersja: 1.3                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -41,8 +41,8 @@ namespace BlurApp.GUI
             int kernel_size,
             int width,
             int height,
-            int index_start,
-            int index_end);
+            int row_start,
+            int row_end);
 
 
         public MainWindow()
@@ -217,11 +217,17 @@ namespace BlurApp.GUI
         private static byte[] Process(byte[] src, int width, int height)
         {
             uint kernel_weight_sum;
-            uint[] kernel = Generate1DKernel(7.0, out kernel_weight_sum);
+            uint[] kernel = Generate1DKernel(5, out kernel_weight_sum);
 
             var result_horizontal = new byte[4 * width * height];
 
-            if (!GaussianHorizontalPass(src, result_horizontal, kernel, kernel_weight_sum, kernel.Length, width, height, 0, 4 * width * height))
+            int row_start = 0;
+            int row_end = height;
+
+            if (!GaussianHorizontalPass(src, result_horizontal, 
+                    kernel, kernel_weight_sum, kernel.Length, 
+                    width, height, 
+                    row_start, row_end))
             {
                 throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
             }
@@ -229,7 +235,11 @@ namespace BlurApp.GUI
             var transposed_result_horizontal = TransposeImage(result_horizontal, width, height);
             var result_vertical = new byte[4 * width * height];
 
-            if (!GaussianHorizontalPass(transposed_result_horizontal, result_vertical, kernel, kernel_weight_sum, kernel.Length, height, width, 0, 4 * width * height))
+            row_end = width;
+            if (!GaussianHorizontalPass(transposed_result_horizontal, result_vertical,
+                    kernel, kernel_weight_sum, kernel.Length,
+                    height, width, 
+                    row_start, row_end))
             {
                 throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
             }
