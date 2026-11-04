@@ -31,9 +31,9 @@ namespace BlurApp.GUI
         private static uint num_threads = 1;
         
 
-        [DllImport("BlurCpp.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "Process")]
+        [DllImport("BlurCpp.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "GaussianHorizontalPass")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool ProcessNative(
+        private static extern bool GaussianHorizontalPass(
             [In] byte[] src,
             [Out] byte[] result,
             [In] uint[] kernel,
@@ -43,6 +43,7 @@ namespace BlurApp.GUI
             int height,
             int index_start,
             int index_end);
+
 
         public MainWindow()
         {
@@ -193,25 +194,47 @@ namespace BlurApp.GUI
             return intKernel;
         }
         
+        public static byte[] TransposeImage(byte[] src, int width, int height)
+        {
+            // Result of the transposition
+            var transposed = new byte[src.Length];
+
+            // Loop over each pixel and transpose the image
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    int src_index = (y * width + x) * 4;
+                    int dest_index = (x * height + y) * 4;
+                    transposed[dest_index] = src[src_index];         // B
+                    transposed[dest_index + 1] = src[src_index + 1]; // G
+                    transposed[dest_index + 2] = src[src_index + 2]; // R
+                    transposed[dest_index + 3] = src[src_index + 3]; // A
+                }
+            }
+            return transposed;
+        }
         private static byte[] Process(byte[] src, int width, int height)
         {
-            //uint[] kernel = { 1, 4, 6, 4, 1 };
-            //int kernel_weight_sum = 10;
-
-            //uint[] kernel = { 1, 6, 15, 20, 15, 6, 1 };
-            //int kernel_weight_sum = 64;
-
             uint kernel_weight_sum;
             uint[] kernel = Generate1DKernel(7.0, out kernel_weight_sum);
 
-            var result = new byte[4 * width * height];
+            var result_horizontal = new byte[4 * width * height];
 
-            if (!ProcessNative(src, result, kernel, kernel_weight_sum, kernel.Length, width, height, 0, 4 * width * height))
+            if (!GaussianHorizontalPass(src, result_horizontal, kernel, kernel_weight_sum, kernel.Length, width, height, 0, 4 * width * height))
             {
                 throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
             }
 
-            return result;
+            var transposed_result_horizontal = TransposeImage(result_horizontal, width, height);
+            var result_vertical = new byte[4 * width * height];
+
+            if (!GaussianHorizontalPass(transposed_result_horizontal, result_vertical, kernel, kernel_weight_sum, kernel.Length, height, width, 0, 4 * width * height))
+            {
+                throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
+            }
+
+            return TransposeImage(result_vertical, height, width);
         }
         
         /// <summary>
