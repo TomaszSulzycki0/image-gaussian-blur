@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.3                                                                      //
+// Wersja: 1.4                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -22,6 +22,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace BlurApp.GUI
 {
@@ -29,6 +30,11 @@ namespace BlurApp.GUI
     public partial class MainWindow : Window
     {
         private static uint num_threads = 1;
+        private byte[]? originalPixels;
+        private int originalWidth;
+        private int originalHeight;
+        private double originalDpiX;
+        private double originalDpiY;
         
 
         [DllImport("BlurCpp.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "GaussianHorizontalPass")]
@@ -81,7 +87,7 @@ namespace BlurApp.GUI
 
             try
             {
-                LoadAndProcess(files[0]);
+                LoadImage(files[0]);
             }
             catch (Exception ex)
             {
@@ -90,11 +96,11 @@ namespace BlurApp.GUI
         }
 
         /// <summary>
-        /// Method for displaying the original image and starting the algorithm
+        /// Method for displaying the original image
         /// 
         /// </summary>
         /// <param name="path"> Path to the image </param>
-        private void LoadAndProcess(string path)
+        private void LoadImage(string path)
         {
             // Innitialize the bitmap
             var bitmap = new BitmapImage();
@@ -126,14 +132,39 @@ namespace BlurApp.GUI
             // Convert to a 1D array of bytes
             byte[] pixels = BitmapToArray(converted, w, h);
 
-            // Run the algorithm here
-            byte[] result = Process(pixels, w, h);
-
-            // Convert back and display next to the original
-            ProcessedImage.Source = ArrayToBitmap(result, bitmap.DpiX, bitmap.DpiY, w, h);
+            originalPixels = pixels;
+            originalWidth = w;
+            originalHeight = h;
+            originalDpiX = bitmap.DpiX;
+            originalDpiY = bitmap.DpiY;
+            ProcessedImage.Source = null;
 
             // Dispay image info
             StatusText.Text = $"{System.IO.Path.GetFileName(path)}  -  {w} x {h} px";
+        }
+
+        private async void ProcessButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (originalPixels is null) return;
+
+            ProcessButton.IsEnabled = false;
+
+            try
+            {
+                double sigma = SigmaSlider.Value;
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+
+                byte[] result = await Task.Run(() => Process(originalPixels, originalWidth, originalHeight, sigma));
+                ProcessedImage.Source = ArrayToBitmap(result, originalDpiX, originalDpiY, originalWidth, originalHeight);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Could not process image", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                ProcessButton.IsEnabled = true;
+            }
         }
 
 
@@ -214,10 +245,10 @@ namespace BlurApp.GUI
             }
             return transposed;
         }
-        private static byte[] Process(byte[] src, int width, int height)
+        private static byte[] Process(byte[] src, int width, int height, double sigma)
         {
             uint kernel_weight_sum;
-            uint[] kernel = Generate1DKernel(5, out kernel_weight_sum);
+            uint[] kernel = Generate1DKernel(sigma, out kernel_weight_sum);
 
             var result_horizontal = new byte[4 * width * height];
 

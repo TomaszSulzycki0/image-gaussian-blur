@@ -8,7 +8,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.0                                                                      //
+// Wersja: 1.1                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 -->
@@ -24,5 +24,7 @@
         <SolidColorBrush x:Key="BorderColor" Color="#B6244F" />
         <SolidColorBrush x:Key="TextColor" Color="#F8F4E3" />
         <SolidColorBrush x:Key="GlobalBackgroundColor" Color="#01172F" />
+        <SolidColorBrush x:Key="SubmitButtonEnabled" Color="#A8C256" />
+        <SolidColorBrush x:Key="SubmitButtonDisabled" Color="#A21844" />
     </Application.Resources>
 </Application>
