@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.3                                                                      //
+// Wersja: 1.4                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -18,7 +18,6 @@ BOOL __cdecl GaussianHorizontalPass(
 	const unsigned char* src,
 	unsigned char* result,
 	const unsigned int* kernel,
-	unsigned int kernel_weight_sum,
 	int kernel_size,
 	int width,
 	int height,
@@ -48,6 +47,8 @@ BOOL __cdecl GaussianHorizontalPass(
 				// Weighted average accumulator
 				int sum = 0;
 
+				int kernel_weight_sum = 0;
+
 				// Compute the sum of the neighboring pixels weighted by the kernel
 				for (int k = 0; k < kernel_size; k++)
 				{
@@ -63,6 +64,7 @@ BOOL __cdecl GaussianHorizontalPass(
 					int neighbor_index = ((y * width + neighbor_x) << 2) + j;
 
 					sum += src[neighbor_index] * kernel[k];
+					kernel_weight_sum += kernel[k];
 				}
 
 				// Divide by the sum of the kernel weights to compute the average

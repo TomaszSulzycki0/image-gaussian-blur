@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.4                                                                      //
+// Wersja: 1.5                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -43,7 +43,6 @@ namespace BlurApp.GUI
             [In] byte[] src,
             [Out] byte[] result,
             [In] uint[] kernel,
-            uint kernel_weight_sum,
             int kernel_size,
             int width,
             int height,
@@ -176,7 +175,7 @@ namespace BlurApp.GUI
         /// <param name="sigma"> Standard deviation.</param>
         /// <param name="kernelSum"> Sum of all weights in the kernel.</param>
         /// <returns>Array of uint values representing the kernel weights.</returns>
-        public static uint[] Generate1DKernel(double sigma, out uint kernelSum)
+        public static uint[] Generate1DKernel(double sigma)
         {
             if (sigma <= 0)
                 throw new ArgumentException("Sigma must be greater than zero.", nameof(sigma));
@@ -208,7 +207,6 @@ namespace BlurApp.GUI
 
             // Scale the weights to integers and ensure no weight is zero
             uint[] intKernel = new uint[size];
-            kernelSum = 0;
 
             for (int i = 0; i < size; i++)
             {
@@ -219,7 +217,6 @@ namespace BlurApp.GUI
                 if (scaledWeight == 0) scaledWeight = 1;
 
                 intKernel[i] = scaledWeight;
-                kernelSum += scaledWeight;
             }
 
             return intKernel;
@@ -247,8 +244,7 @@ namespace BlurApp.GUI
         }
         private static byte[] Process(byte[] src, int width, int height, double sigma)
         {
-            uint kernel_weight_sum;
-            uint[] kernel = Generate1DKernel(sigma, out kernel_weight_sum);
+            uint[] kernel = Generate1DKernel(sigma);
 
             var result_horizontal = new byte[4 * width * height];
 
@@ -256,7 +252,7 @@ namespace BlurApp.GUI
             int row_end = height;
 
             if (!GaussianHorizontalPass(src, result_horizontal, 
-                    kernel, kernel_weight_sum, kernel.Length, 
+                    kernel, kernel.Length, 
                     width, height, 
                     row_start, row_end))
             {
@@ -268,7 +264,7 @@ namespace BlurApp.GUI
 
             row_end = width;
             if (!GaussianHorizontalPass(transposed_result_horizontal, result_vertical,
-                    kernel, kernel_weight_sum, kernel.Length,
+                    kernel, kernel.Length,
                     height, width, 
                     row_start, row_end))
             {
