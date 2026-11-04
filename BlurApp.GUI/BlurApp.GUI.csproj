@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -10,11 +10,13 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <NativeBlurDll>$(MSBuildProjectDirectory)\..\BlurCpp.Library\x64\$(Configuration)\BlurCpp.Library.dll</NativeBlurDll>
+    <NativeBlurDll>$(MSBuildProjectDirectory)\..\x64\$(Configuration)\BlurCpp.Library.dll</NativeBlurDll>
+    <NativeBlurPdb>$(MSBuildProjectDirectory)\..\x64\$(Configuration)\BlurCpp.Library.pdb</NativeBlurPdb>
   </PropertyGroup>
 
-  <Target Name="CopyBlurCppLibrary" AfterTargets="Build" Condition="Exists('$(NativeBlurDll)')">
-    <Copy SourceFiles="$(NativeBlurDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  <Target Name="CopyBlurCppLibrary" AfterTargets="Build">
+    <Copy SourceFiles="$(NativeBlurDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeBlurDll)')" />
+    <Copy SourceFiles="$(NativeBlurPdb)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeBlurPdb)')" />
   </Target>
 
 </Project>

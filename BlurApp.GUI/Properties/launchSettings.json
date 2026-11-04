@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "BlurApp.GUI": {
+      "commandName": "Project",
+      "nativeDebugging": true
+    }
+  }
+}
