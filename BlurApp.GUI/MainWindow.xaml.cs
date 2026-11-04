@@ -28,11 +28,17 @@ namespace BlurApp.GUI
 
     public partial class MainWindow : Window
     {
+        private static uint num_threads = 1;
+        
+
         [DllImport("BlurCpp.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "Process")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool ProcessNative(
             [In] byte[] src,
             [Out] byte[] result,
+            [In] uint[] kernel,
+            uint kernel_weight_sum,
+            int kernel_size,
             int width,
             int height,
             int index_start,
@@ -129,14 +135,80 @@ namespace BlurApp.GUI
             StatusText.Text = $"{System.IO.Path.GetFileName(path)}  -  {w} x {h} px";
         }
 
+
+
+        /// <summary>
+        /// Genates a descrete 1D Gaussian kernel based on the provided sigma value.
+        /// 
+        /// </summary>
+        /// <param name="sigma"> Standard deviation.</param>
+        /// <param name="kernelSum"> Sum of all weights in the kernel.</param>
+        /// <returns>Array of uint values representing the kernel weights.</returns>
+        public static uint[] Generate1DKernel(double sigma, out uint kernelSum)
+        {
+            if (sigma <= 0)
+                throw new ArgumentException("Sigma must be greater than zero.", nameof(sigma));
+
+            // Calculate the radius and size of the kernel
+            int radius = (int)Math.Ceiling(3.0 * sigma);
+            int size = (2 * radius) + 1;
+
+            double[] rawKernel = new double[size];
+
+            // Helper variable for the Gaussian function
+            double twoSigmaSq = 2.0 * sigma * sigma;
+            double minRawValue = double.MaxValue;
+
+            // Generate the raw weights from the Gaussian function
+            for (int i = 0; i < size; i++)
+            {
+                int x = i - radius;
+                // Skip the constant multiplier 1/(sqrt(2*PI)*sigma), as we will scale everything anyway
+                double weight = Math.Exp(-(x * x) / twoSigmaSq);
+                rawKernel[i] = weight;
+
+                // Find the minimum non-zero weight for scaling
+                if (weight < minRawValue && weight > 0)
+                {
+                    minRawValue = weight;
+                }
+            }
+
+            // Scale the weights to integers and ensure no weight is zero
+            uint[] intKernel = new uint[size];
+            kernelSum = 0;
+
+            for (int i = 0; i < size; i++)
+            {
+                // Scale and round to the nearest integer
+                uint scaledWeight = (uint)Math.Round(rawKernel[i] / minRawValue);
+
+                // Ensure no weight is zero
+                if (scaledWeight == 0) scaledWeight = 1;
+
+                intKernel[i] = scaledWeight;
+                kernelSum += scaledWeight;
+            }
+
+            return intKernel;
+        }
         
         private static byte[] Process(byte[] src, int width, int height)
         {
+            //uint[] kernel = { 1, 4, 6, 4, 1 };
+            //int kernel_weight_sum = 10;
+
+            //uint[] kernel = { 1, 6, 15, 20, 15, 6, 1 };
+            //int kernel_weight_sum = 64;
+
+            uint kernel_weight_sum;
+            uint[] kernel = Generate1DKernel(7.0, out kernel_weight_sum);
+
             var result = new byte[4 * width * height];
 
-            if (!ProcessNative(src, result, width, height, 0, 4 * width * height))
+            if (!ProcessNative(src, result, kernel, kernel_weight_sum, kernel.Length, width, height, 0, 4 * width * height))
             {
-                throw new InvalidOperationException("The C++ image processing DLL rejected the input.");
+                throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
             }
 
             return result;

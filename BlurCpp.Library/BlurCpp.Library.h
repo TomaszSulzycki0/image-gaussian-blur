@@ -21,6 +21,9 @@ extern "C" {
 __declspec(dllexport) BOOL __cdecl Process(
 	const unsigned char* src,
 	unsigned char* result,
+	const unsigned int* kernel,
+	unsigned int kernel_weight_sum,
+	int kernel_size,
 	int width,
 	int height,
 	int index_start,
