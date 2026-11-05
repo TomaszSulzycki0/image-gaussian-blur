@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.8                                                                      //
+// Wersja: 1.9                                                                 //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -23,12 +23,14 @@ using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using System.Diagnostics;
 
 namespace BlurApp.GUI
 {
 
     public partial class MainWindow : Window
     {
+        private TimeSpan last_measured_time = TimeSpan.Zero;
         private int num_threads = 1;
         private byte[]? originalPixels;
         private int originalWidth;
@@ -169,7 +171,7 @@ namespace BlurApp.GUI
 
                 byte[] result = await Task.Run(() => Process(originalPixels, originalWidth, originalHeight, sigma));
                 ProcessedImage.Source = ArrayToBitmap(result, originalDpiX, originalDpiY, originalWidth, originalHeight);
-                DataText.Text = $"σ: {sigma:F1}\nthread(s): {num_threads}";
+                DataText.Text = $"σ: {sigma:F1}\nthread(s): {num_threads}\ntime: {last_measured_time.TotalMilliseconds} ms";
             }
             catch (Exception ex)
             {
@@ -366,12 +368,18 @@ namespace BlurApp.GUI
             // Create an array of threads for parallel processing
             Thread[] threads = new Thread[num_threads];
 
+            // Start the timer here to measure just the algorithm
+            long start_time = Stopwatch.GetTimestamp();
+
             // Perform the first pass of Gaussian blur and transpose the result
             SinglePassAndTranspose(src, transposed_result_horizontal, threads, kernel, width, height);
 
             // Perform the second pass of Gaussian blur and transpose the result back to the original orientation
             // We swap the width and height parameters because the image is transposed
             SinglePassAndTranspose(transposed_result_horizontal, final_result, threads, kernel, height, width);
+
+            // Stop the stopwatch just after finishing algorithm
+            last_measured_time = Stopwatch.GetElapsedTime(start_time);
 
             return final_result;
         }
