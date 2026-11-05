@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.7                                                                      //
+// Wersja: 1.8                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -29,7 +29,7 @@ namespace BlurApp.GUI
 
     public partial class MainWindow : Window
     {
-        private int num_threads = 8;
+        private int num_threads = 1;
         private byte[]? originalPixels;
         private int originalWidth;
         private int originalHeight;
@@ -56,12 +56,22 @@ namespace BlurApp.GUI
         }
 
         /// <summary>
+        /// Method called when a thread selection button is checked
+        /// </summary>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
+        private void ThreadButton_Checked(object sender, RoutedEventArgs e)
+        {
+            if (sender is RadioButton radioButton && int.TryParse(radioButton.Tag?.ToString(), out int threads))
+                num_threads = threads;
+        }
+
+        /// <summary>
         /// Method called when dragging a file over the drag & drop field
         /// Used to change the cursor style
         /// </summary>
-        /// 
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
         private void Window_DragOver(object sender, DragEventArgs e)
         {
             e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
@@ -96,7 +106,6 @@ namespace BlurApp.GUI
 
         /// <summary>
         /// Method for displaying the original image
-        /// 
         /// </summary>
         /// <param name="path"> Path to the image </param>
         private void LoadImage(string path)
@@ -144,7 +153,6 @@ namespace BlurApp.GUI
 
         /// <summary>
         /// Handles the click event for the process button.
-        /// 
         /// </summary>
         /// <param name="sender">The source of the event.</param>
         /// <param name="e">The event data.</param>
@@ -161,6 +169,7 @@ namespace BlurApp.GUI
 
                 byte[] result = await Task.Run(() => Process(originalPixels, originalWidth, originalHeight, sigma));
                 ProcessedImage.Source = ArrayToBitmap(result, originalDpiX, originalDpiY, originalWidth, originalHeight);
+                DataText.Text = $"σ: {sigma:F1}\nthread(s): {num_threads}";
             }
             catch (Exception ex)
             {
@@ -176,7 +185,6 @@ namespace BlurApp.GUI
 
         /// <summary>
         /// Genates a descrete 1D Gaussian kernel based on the provided sigma value.
-        /// 
         /// </summary>
         /// <param name="sigma"> Standard deviation.</param>
         /// <param name="kernelSum"> Sum of all weights in the kernel.</param>
@@ -230,7 +238,6 @@ namespace BlurApp.GUI
 
         /// <summary>
         /// Transposes a part of a 1D array representing a BGRA32 image.
-        /// 
         /// </summary>
         /// <param name="src">The source image data.</param>
         /// <param name="dest">The destination image data.</param>
@@ -258,7 +265,6 @@ namespace BlurApp.GUI
 
         /// <summary>
         /// Performs a single pass of Gaussian blur followed by transposition on the image data using multiple threads.    
-        /// 
         /// </summary>
         /// <param name="src"> The source image data.</param>
         /// <param name="dest"> The destination image data.</param>
@@ -337,7 +343,6 @@ namespace BlurApp.GUI
 
         /// <summary>
         /// Main processing method that applies Gaussian blur to the input image data using a separable convolution approach.
-        /// 
         /// </summary>
         /// <param name="src">The source image data.</param>
         /// <param name="width">The width of the image.</param>
@@ -372,8 +377,7 @@ namespace BlurApp.GUI
         }
         
         /// <summary>
-        /// Method used to convert a BGRA32 bitmap to 1D array
-        /// 
+        /// Method used to convert a BGRA32 bitmap to 1D array.
         /// </summary>
         /// <param name="source"> Input bitmap </param>
         /// <returns> 1D array </returns>
@@ -392,8 +396,7 @@ namespace BlurApp.GUI
         }
 
         /// <summary>
-        /// Normalize any BMP format (8-bit, 24-bit, 32-bit...) to BGRA32
-        /// 
+        /// Normalize any BMP format (8-bit, 24-bit, 32-bit...) to BGRA32.
         /// </summary>
         /// <param name="source"> Input BMP </param>
         /// <returns></returns>

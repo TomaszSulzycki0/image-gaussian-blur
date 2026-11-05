@@ -8,7 +8,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.4                                                                      //
+// Wersja: 1.5                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 -->
@@ -47,6 +47,8 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0" Text="σ" FontSize="18" FontWeight="Bold"
                        VerticalAlignment="Center" Margin="0,0,10,0"
@@ -54,10 +56,60 @@
             <Slider x:Name="SigmaSlider" Grid.Column="1" Minimum="0.5" Maximum="15" Value="15"
                     TickFrequency="0.1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
                     VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2" Width="45" TextAlignment="Right"
+            <TextBlock Grid.Column="2" Width="45" TextAlignment="Center" FontWeight="Bold"
                        Text="{Binding Value, ElementName=SigmaSlider, StringFormat={}{0:F1}}"
-                       VerticalAlignment="Center" Margin="10,0,0,0"
+                       FontSize="15" VerticalAlignment="Center"
                        Foreground="{StaticResource TextColor}" />
+            <TextBlock Grid.Column="3" Text="Threads:" FontSize="15" FontWeight="Bold"
+                       VerticalAlignment="Center" Margin="0,0,10,0"
+                       Foreground="{StaticResource TextColor}" />
+            <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="10,0,0,0">
+                <StackPanel.Resources>
+                    <Style TargetType="RadioButton">
+                        <Setter Property="Foreground" Value="{StaticResource TextColor}" />
+                        <Setter Property="Background" Value="{StaticResource GlobalBackgroundColor}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource BorderColor}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="Padding" Value="8,4" />
+                        <Setter Property="Margin" Value="0,0,3,0" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="2">
+                                        <ContentPresenter HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          Margin="{TemplateBinding Padding}"
+                                                          Content="{TemplateBinding Content}"
+                                                          TextElement.Foreground="{TemplateBinding Foreground}" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="ButtonBorder" Property="Background"
+                                                    Value="{StaticResource SubmitButtonEnabled}" />
+                                            <Setter Property="Foreground" Value="{StaticResource GlobalBackgroundColor}" />
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ButtonBorder" Property="BorderBrush"
+                                                    Value="{StaticResource SubmitButtonEnabled}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </StackPanel.Resources>
+                <RadioButton Content="1" Tag="1" GroupName="BlurRadius" IsChecked="True" Checked="ThreadButton_Checked" />
+                <RadioButton Content="2" Tag="2" GroupName="BlurRadius" Checked="ThreadButton_Checked" />
+                <RadioButton Content="4" Tag="4" GroupName="BlurRadius" Checked="ThreadButton_Checked" />
+                <RadioButton Content="8" Tag="8" GroupName="BlurRadius" Checked="ThreadButton_Checked" />
+                <RadioButton Content="16" Tag="16" GroupName="BlurRadius" Checked="ThreadButton_Checked" />
+                <RadioButton Content="32" Tag="32" GroupName="BlurRadius" Checked="ThreadButton_Checked" />
+                <RadioButton Content="64" Tag="64" GroupName="BlurRadius" Margin="0" Checked="ThreadButton_Checked" />
+            </StackPanel>
+            
         </Grid>
         
         <!-- Label for original image -->
@@ -88,7 +140,9 @@
         </Border>
 
         <!-- Image info text -->
-        <TextBlock x:Name="StatusText" Grid.ColumnSpan="3" Grid.Row="4" Margin="0,8,0,0" Foreground="Red" />
+        <TextBlock x:Name="StatusText" FontSize="14" Grid.Column="0"
+                   Grid.Row="4" Margin="0,8,0,0"
+                   Foreground="Red" HorizontalAlignment="Left" />
 
         <!-- Processing button -->
         <Button x:Name="ProcessButton" Grid.ColumnSpan="3" Grid.Row="3" Content="Process" Width="110"
@@ -130,6 +184,12 @@
                 </Style>
             </Button.Style>
         </Button>
+        
+        <!-- After processing data -->
+        <TextBlock x:Name="DataText" FontSize="14" Grid.Column="2"
+                   Grid.Row="3" Grid.RowSpan="2"
+                   Margin="0,8,0,0" Foreground="Red" 
+                   HorizontalAlignment="Right"/>
         
     </Grid>
 </Window>
