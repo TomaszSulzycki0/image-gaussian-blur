@@ -32,28 +32,37 @@ BOOL __cdecl GaussianHorizontalPass(
 		return FALSE;
 	}
 
+	int kernel_center = (kernel_size - 1) >> 1;
+
 	// Loop over all rows assigned to this thread
 	for (int y = row_start; y < row_end; y++)
 	{
+		// Precompute the row offset for efficiency
+		int row_offset = (y * width) << 2;
+
 		// Loop over all pixels in the row
 		for (int x = 0; x < width; x++)
 		{
 			// Base pixel offset
-			int i = (y * width + x) * 4;
+			int i = row_offset + (x << 2);
 
 			// Loop over color channels (R, G, B)
 			for (int j = 0; j < 3; j++)
 			{
-				// Weighted average accumulator
+				// Calculate the offset for the current channel
+				int channel_row_offset = row_offset + j;
+
+				// Sum of the neighboring pixels weighted by the kernel
 				int sum = 0;
 
+				// Sum of the kernel weights for normalization
 				int kernel_weight_sum = 0;
 
-				// Compute the sum of the neighboring pixels weighted by the kernel
+				// Compute the sum
 				for (int k = 0; k < kernel_size; k++)
 				{
 					// Calculate the x-coordinate of the neighboring pixel
-					int neighbor_x = x + (k - ((kernel_size - 1) >> 1) );
+					int neighbor_x = x + (k - kernel_center);
 
 					if (neighbor_x < 0 || neighbor_x >= width)
 					{
@@ -61,8 +70,10 @@ BOOL __cdecl GaussianHorizontalPass(
 					}
 					
 					// Calculate the index of the neighboring pixel in the source image
-					int neighbor_index = ((y * width + neighbor_x) << 2) + j;
+					// int neighbor_index = ((y * width + neighbor_x) << 2) + j;
+					int neighbor_index = channel_row_offset + (neighbor_x << 2);
 
+					// Accumulate the weighted sum and the kernel weight sum
 					sum += src[neighbor_index] * kernel[k];
 					kernel_weight_sum += kernel[k];
 				}
