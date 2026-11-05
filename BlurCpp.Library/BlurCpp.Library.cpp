@@ -14,7 +14,7 @@
 #include "pch.h"
 #include "BlurCpp.Library.h"
 
-BOOL __cdecl GaussianHorizontalPass(
+BOOL __cdecl GaussianHorizontalPassCXX(
 	const unsigned char* src,
 	unsigned char* result,
 	const unsigned int* kernel,

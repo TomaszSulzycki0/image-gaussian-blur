@@ -18,7 +18,7 @@
 extern "C" {
 #endif
 
-__declspec(dllexport) BOOL __cdecl GaussianHorizontalPass(
+__declspec(dllexport) BOOL __cdecl GaussianHorizontalPassCXX(
 	const unsigned char* src,
 	unsigned char* result,
 	const unsigned int* kernel,

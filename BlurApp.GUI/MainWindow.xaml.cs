@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.9                                                                 //
+// Wersja: 2.0                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -39,9 +39,9 @@ namespace BlurApp.GUI
         private double originalDpiY;
         
 
-        [DllImport("BlurCpp.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "GaussianHorizontalPass")]
+        [DllImport("BlurCpp.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "GaussianHorizontalPassCXX")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GaussianHorizontalPass(
+        private static extern bool GaussianHorizontalPassCXX(
             [In] byte[] src,
             [Out] byte[] result,
             [In] uint[] kernel,
@@ -51,7 +51,8 @@ namespace BlurApp.GUI
             int row_start,
             int row_end);
 
-
+        [DllImport("BlurAsm.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "GaussianHorizontalPassASM")]
+        private static extern int GaussianHorizontalPassASM();
         public MainWindow()
         {
             InitializeComponent();
@@ -161,6 +162,9 @@ namespace BlurApp.GUI
         private async void ProcessButton_Click(object sender, RoutedEventArgs e)
         {
             if (originalPixels is null) return;
+
+            int test = GaussianHorizontalPassASM();
+            System.Diagnostics.Debug.WriteLine("ASM test: " + test);
 
             ProcessButton.IsEnabled = false;
 
@@ -307,7 +311,7 @@ namespace BlurApp.GUI
                         int row_end = (thread_index == num_threads - 1) ? height : row_start + rows_per_thread;
 
                         // Call the Gaussian blur pass algorithm
-                        if (!GaussianHorizontalPass(src, tmp_result,
+                        if (!GaussianHorizontalPassCXX(src, tmp_result,
                                 kernel, kernel.Length,
                                 width, height,
                                 row_start, row_end))

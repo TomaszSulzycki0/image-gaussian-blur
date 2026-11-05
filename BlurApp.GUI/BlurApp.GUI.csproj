@@ -12,11 +12,15 @@
   <PropertyGroup>
     <NativeBlurDll>$(MSBuildProjectDirectory)\..\x64\$(Configuration)\BlurCpp.Library.dll</NativeBlurDll>
     <NativeBlurPdb>$(MSBuildProjectDirectory)\..\x64\$(Configuration)\BlurCpp.Library.pdb</NativeBlurPdb>
+    <NativeAsmDll>$(MSBuildProjectDirectory)\..\x64\$(Configuration)\BlurAsm.Library.dll</NativeAsmDll>
+    <NativeAsmPdb>$(MSBuildProjectDirectory)\..\x64\$(Configuration)\BlurAsm.Library.pdb</NativeAsmPdb>
   </PropertyGroup>
 
   <Target Name="CopyBlurCppLibrary" AfterTargets="Build">
     <Copy SourceFiles="$(NativeBlurDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeBlurDll)')" />
     <Copy SourceFiles="$(NativeBlurPdb)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeBlurPdb)')" />
+    <Copy SourceFiles="$(NativeAsmDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeAsmDll)')" />
+    <Copy SourceFiles="$(NativeAsmPdb)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeAsmPdb)')" />
   </Target>
 
 </Project>
