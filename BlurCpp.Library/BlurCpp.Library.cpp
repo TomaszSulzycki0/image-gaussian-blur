@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.5                                                                      //
+// Wersja: 1.6                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -24,7 +24,6 @@ BOOL __cdecl GaussianHorizontalPass(
 	int row_start,
 	int row_end)
 {
-	const int image_byte_count = width * height * 4;
 	if (row_end > height || row_start < 0 ||
 		row_start >= row_end || kernel_size <= 0 ||
 		kernel_size % 2 == 0)

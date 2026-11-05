@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.6                                                                      //
+// Wersja: 1.7                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -257,6 +257,85 @@ namespace BlurApp.GUI
         }
 
         /// <summary>
+        /// Performs a single pass of Gaussian blur followed by transposition on the image data using multiple threads.    
+        /// 
+        /// </summary>
+        /// <param name="src"> The source image data.</param>
+        /// <param name="dest"> The destination image data.</param>
+        /// <param name="threads"> The array of threads to use.</param>
+        /// <param name="kernel"> The Gaussian kernel.</param>
+        /// <param name="width"> The width of the image.</param>
+        /// <param name="height"> The height of the image.</param>
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="AggregateException"></exception>
+        private void SinglePassAndTranspose(byte[] src, byte[] dest, Thread[] threads, uint[] kernel, int width, int height)
+        {
+            // Validate the number of threads
+            if (num_threads > height)
+                throw new ArgumentException("Number of threads cannot exceed image height.");
+
+            // Prepare an array to hold exceptions
+            Exception?[] exceptions = new Exception?[num_threads];
+
+            // The number of rows each thread will process
+            int rows_per_thread = height / num_threads;
+
+            // The result of blur pass
+            var tmp_result = new byte[4 * width * height];
+
+            // Perform the Gaussian blur and transpose using multiple threads
+            for (int i = 0; i < num_threads; i++)
+            {
+                int thread_index = i;
+
+                // Construct a new thread
+                threads[i] = new Thread(() =>
+                {
+                    try
+                    {
+                        // Based on the threads index calculate which rows it should process
+                        int row_start = thread_index * rows_per_thread;
+                        int row_end = (thread_index == num_threads - 1) ? height : row_start + rows_per_thread;
+
+                        // Call the Gaussian blur pass algorithm
+                        if (!GaussianHorizontalPass(src, tmp_result,
+                                kernel, kernel.Length,
+                                width, height,
+                                row_start, row_end))
+                        {
+                            throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
+                        }
+
+                        // Transform the assigned rows into columns 
+                        TransposeImage(tmp_result, dest, width, height, row_start, row_end);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Safely capture exception thrown in different threads
+                        exceptions[thread_index] = ex;
+                    }
+                });
+
+                // Start the thread
+                threads[i].Start();
+            }
+
+            // Wait for all threads to finish their work
+            for (int i = 0; i < num_threads; i++)
+            {
+                threads[i].Join();
+            }
+
+            // If any thread threw - throw here
+            foreach (var ex in exceptions)
+            {
+                if (ex != null)
+                    throw new AggregateException("Image processing failed.", ex);
+            }
+        }
+
+        /// <summary>
         /// Main processing method that applies Gaussian blur to the input image data using a separable convolution approach.
         /// 
         /// </summary>
@@ -268,71 +347,26 @@ namespace BlurApp.GUI
         /// <exception cref="InvalidOperationException"></exception>
         private byte[] Process(byte[] src, int width, int height, double sigma)
         {
+            // Validate the input parameters
+            if (src == null || src.Length != width * height * 4)
+                throw new InvalidOperationException("Invalid source image data.");
+
+            // Generate the Gaussian kernel based on the provided sigma value
             uint[] kernel = Generate1DKernel(sigma);
 
-            var result_horizontal = new byte[4 * width * height];
+            // Prepare arrays for intermediate and final results
             var transposed_result_horizontal = new byte[4 * width * height];
-
-            var result_vertical = new byte[4 * width * height];
             var final_result = new byte[4 * width * height];
 
+            // Create an array of threads for parallel processing
             Thread[] threads = new Thread[num_threads];
-            int rows_per_thread = height / num_threads;
 
-            for (int i = 0; i < num_threads; i++)
-            {
-                int thread_index = i;
-                threads[i] = new Thread(() =>
-                {   
-                    int row_start = thread_index * rows_per_thread;
-                    int row_end = (thread_index == num_threads - 1) ? height : row_start + rows_per_thread;
+            // Perform the first pass of Gaussian blur and transpose the result
+            SinglePassAndTranspose(src, transposed_result_horizontal, threads, kernel, width, height);
 
-                    if (!GaussianHorizontalPass(src, result_horizontal,
-                            kernel, kernel.Length,
-                            width, height,
-                            row_start, row_end))
-                    {
-                        throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
-                    }
-
-                    TransposeImage(result_horizontal, transposed_result_horizontal, width, height, row_start, row_end);
-
-                });
-                threads[i].Start();
-            }
-
-            for (int i = 0; i < num_threads; i++)
-            {
-                threads[i].Join();
-            }
-
-            rows_per_thread = width / num_threads;
-
-            for (int i = 0; i < num_threads; i++)
-            {
-                int thread_index = i;
-                threads[i] = new Thread(() =>
-                {
-                    int row_start = thread_index * rows_per_thread;
-                    int row_end = (thread_index == num_threads - 1) ? width : row_start + rows_per_thread;
-
-                    if (!GaussianHorizontalPass(transposed_result_horizontal, result_vertical,
-                            kernel, kernel.Length,
-                            height, width,
-                            row_start, row_end))
-                    {
-                        throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
-                    }
-
-                    TransposeImage(result_vertical, final_result, height, width, row_start, row_end);
-                });
-                threads[i].Start();
-            }
-
-            for (int i = 0; i < num_threads; i++)
-            {
-                threads[i].Join();
-            }
+            // Perform the second pass of Gaussian blur and transpose the result back to the original orientation
+            // We swap the width and height parameters because the image is transposed
+            SinglePassAndTranspose(transposed_result_horizontal, final_result, threads, kernel, height, width);
 
             return final_result;
         }
