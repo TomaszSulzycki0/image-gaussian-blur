@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.4                                                                      //
+// Wersja: 1.5                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 

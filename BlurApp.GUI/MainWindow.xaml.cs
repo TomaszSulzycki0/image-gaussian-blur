@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.5                                                                      //
+// Wersja: 1.6                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -29,7 +29,7 @@ namespace BlurApp.GUI
 
     public partial class MainWindow : Window
     {
-        private static uint num_threads = 1;
+        private int num_threads = 8;
         private byte[]? originalPixels;
         private int originalWidth;
         private int originalHeight;
@@ -72,8 +72,8 @@ namespace BlurApp.GUI
         /// Method called when dropping a file over the drag & drop field
         /// Used for getting the image data and calling the processing method
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
 
         private void Window_Drop(object sender, DragEventArgs e)
         {
@@ -142,6 +142,12 @@ namespace BlurApp.GUI
             StatusText.Text = $"{System.IO.Path.GetFileName(path)}  -  {w} x {h} px";
         }
 
+        /// <summary>
+        /// Handles the click event for the process button.
+        /// 
+        /// </summary>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
         private async void ProcessButton_Click(object sender, RoutedEventArgs e)
         {
             if (originalPixels is null) return;
@@ -221,57 +227,114 @@ namespace BlurApp.GUI
 
             return intKernel;
         }
-        
-        public static byte[] TransposeImage(byte[] src, int width, int height)
-        {
-            // Result of the transposition
-            var transposed = new byte[src.Length];
 
+        /// <summary>
+        /// Transposes a part of a 1D array representing a BGRA32 image.
+        /// 
+        /// </summary>
+        /// <param name="src">The source image data.</param>
+        /// <param name="dest">The destination image data.</param>
+        /// <param name="width">The width of the image.</param>
+        /// <param name="height">The height of the image.</param>
+        /// <param name="row_start">The starting row for transposition.</param>
+        /// <param name="row_end">The ending row for transposition.</param>
+        /// <returns>The transposed image data.</returns>
+        public static void TransposeImage(byte[] src, byte[] dest, int width, int height, int row_start, int row_end)
+        {
             // Loop over each pixel and transpose the image
-            for (int y = 0; y < height; y++)
+            for (int y = row_start; y < row_end; y++)
             {
                 for (int x = 0; x < width; x++)
                 {
                     int src_index = (y * width + x) * 4;
                     int dest_index = (x * height + y) * 4;
-                    transposed[dest_index] = src[src_index];         // B
-                    transposed[dest_index + 1] = src[src_index + 1]; // G
-                    transposed[dest_index + 2] = src[src_index + 2]; // R
-                    transposed[dest_index + 3] = src[src_index + 3]; // A
+                    dest[dest_index] = src[src_index];         // B
+                    dest[dest_index + 1] = src[src_index + 1]; // G
+                    dest[dest_index + 2] = src[src_index + 2]; // R
+                    dest[dest_index + 3] = src[src_index + 3]; // A
                 }
             }
-            return transposed;
         }
-        private static byte[] Process(byte[] src, int width, int height, double sigma)
+
+        /// <summary>
+        /// Main processing method that applies Gaussian blur to the input image data using a separable convolution approach.
+        /// 
+        /// </summary>
+        /// <param name="src">The source image data.</param>
+        /// <param name="width">The width of the image.</param>
+        /// <param name="height">The height of the image.</param>
+        /// <param name="sigma">The standard deviation for the Gaussian kernel.</param>
+        /// <returns>The blurred image data.</returns>
+        /// <exception cref="InvalidOperationException"></exception>
+        private byte[] Process(byte[] src, int width, int height, double sigma)
         {
             uint[] kernel = Generate1DKernel(sigma);
 
             var result_horizontal = new byte[4 * width * height];
+            var transposed_result_horizontal = new byte[4 * width * height];
 
-            int row_start = 0;
-            int row_end = height;
-
-            if (!GaussianHorizontalPass(src, result_horizontal, 
-                    kernel, kernel.Length, 
-                    width, height, 
-                    row_start, row_end))
-            {
-                throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
-            }
-
-            var transposed_result_horizontal = TransposeImage(result_horizontal, width, height);
             var result_vertical = new byte[4 * width * height];
+            var final_result = new byte[4 * width * height];
 
-            row_end = width;
-            if (!GaussianHorizontalPass(transposed_result_horizontal, result_vertical,
-                    kernel, kernel.Length,
-                    height, width, 
-                    row_start, row_end))
+            Thread[] threads = new Thread[num_threads];
+            int rows_per_thread = height / num_threads;
+
+            for (int i = 0; i < num_threads; i++)
             {
-                throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
+                int thread_index = i;
+                threads[i] = new Thread(() =>
+                {   
+                    int row_start = thread_index * rows_per_thread;
+                    int row_end = (thread_index == num_threads - 1) ? height : row_start + rows_per_thread;
+
+                    if (!GaussianHorizontalPass(src, result_horizontal,
+                            kernel, kernel.Length,
+                            width, height,
+                            row_start, row_end))
+                    {
+                        throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
+                    }
+
+                    TransposeImage(result_horizontal, transposed_result_horizontal, width, height, row_start, row_end);
+
+                });
+                threads[i].Start();
             }
 
-            return TransposeImage(result_vertical, height, width);
+            for (int i = 0; i < num_threads; i++)
+            {
+                threads[i].Join();
+            }
+
+            rows_per_thread = width / num_threads;
+
+            for (int i = 0; i < num_threads; i++)
+            {
+                int thread_index = i;
+                threads[i] = new Thread(() =>
+                {
+                    int row_start = thread_index * rows_per_thread;
+                    int row_end = (thread_index == num_threads - 1) ? width : row_start + rows_per_thread;
+
+                    if (!GaussianHorizontalPass(transposed_result_horizontal, result_vertical,
+                            kernel, kernel.Length,
+                            height, width,
+                            row_start, row_end))
+                    {
+                        throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
+                    }
+
+                    TransposeImage(result_vertical, final_result, height, width, row_start, row_end);
+                });
+                threads[i].Start();
+            }
+
+            for (int i = 0; i < num_threads; i++)
+            {
+                threads[i].Join();
+            }
+
+            return final_result;
         }
         
         /// <summary>
