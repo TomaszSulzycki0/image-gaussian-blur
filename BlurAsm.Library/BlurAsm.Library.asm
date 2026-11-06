@@ -7,7 +7,7 @@
 ;//                                                                                  //
 ;// Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 ;// Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-;// Wersja: 1.1                                                                      //
+;// Wersja: 1.2                                                                      //
 ;//                                                                                  //
 ;//////////////////////////////////////////////////////////////////////////////////////
 
@@ -68,10 +68,12 @@ mov eax, dword ptr [rsp+0C0h]      ; row_end
 mov dword ptr [rsp+2Ch], eax
 
 ; Validate the arguments.
-test r10, r10
-jz invalid_arguments
-test r11, r11
-jz invalid_arguments
+ mov rax, qword ptr [rsp+00h]
+ test rax, rax
+ jz invalid_arguments
+ mov rax, qword ptr [rsp+08h]
+ test rax, rax
+ jz invalid_arguments
 mov rax, qword ptr [rsp+10h]
 test rax, rax
 jz invalid_arguments

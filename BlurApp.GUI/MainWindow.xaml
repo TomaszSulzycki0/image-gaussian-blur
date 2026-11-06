@@ -8,7 +8,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.5                                                                      //
+// Wersja: 1.6                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 -->
@@ -41,11 +41,12 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Sigma control -->
+        <!-- Control panel -->
         <Grid Grid.ColumnSpan="3" Grid.Row="0" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -61,7 +62,7 @@
                        FontSize="15" VerticalAlignment="Center"
                        Foreground="{StaticResource TextColor}" />
             <TextBlock Grid.Column="3" Text="Threads:" FontSize="15" FontWeight="Bold"
-                       VerticalAlignment="Center" Margin="0,0,10,0"
+                       VerticalAlignment="Center" Margin="0,0,0,0"
                        Foreground="{StaticResource TextColor}" />
             <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="10,0,0,0">
                 <StackPanel.Resources>
@@ -109,7 +110,47 @@
                 <RadioButton Content="32" Tag="32" GroupName="BlurRadius" Checked="ThreadButton_Checked" />
                 <RadioButton Content="64" Tag="64" GroupName="BlurRadius" Margin="0" Checked="ThreadButton_Checked" />
             </StackPanel>
-            
+            <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="10,0,0,0">
+                <StackPanel.Resources>
+                    <Style TargetType="RadioButton">
+                        <Setter Property="Foreground" Value="{StaticResource TextColor}" />
+                        <Setter Property="Background" Value="{StaticResource GlobalBackgroundColor}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource BorderColor}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="Padding" Value="8,4" />
+                        <Setter Property="Margin" Value="0,0,3,0" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="2">
+                                        <ContentPresenter HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          Margin="{TemplateBinding Padding}"
+                                                          Content="{TemplateBinding Content}"
+                                                          TextElement.Foreground="{TemplateBinding Foreground}" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="ButtonBorder" Property="Background"
+                                                    Value="{StaticResource SubmitButtonEnabled}" />
+                                            <Setter Property="Foreground" Value="{StaticResource GlobalBackgroundColor}" />
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ButtonBorder" Property="BorderBrush"
+                                                    Value="{StaticResource SubmitButtonEnabled}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </StackPanel.Resources>
+                <RadioButton Content="ASM" Tag="ASM" GroupName="ProcessingMethod" Checked="ProcessingMethod_Checked"/>
+                <RadioButton Content="CXX" Tag="CXX" GroupName="ProcessingMethod" IsChecked="True" Checked="ProcessingMethod_Checked"/>
+            </StackPanel>
         </Grid>
         
         <!-- Label for original image -->

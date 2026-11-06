@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 2.1                                                                      //
+// Wersja: 2.2                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -30,6 +30,8 @@ namespace BlurApp.GUI
 
     public partial class MainWindow : Window
     {
+
+        private HorizontalPassGaussianBlurStrategy blurStrategy = new HorizontalPassCXX();
         private TimeSpan last_measured_time = TimeSpan.Zero;
         private int num_threads = 1;
         private byte[]? originalPixels;
@@ -37,34 +39,19 @@ namespace BlurApp.GUI
         private int originalHeight;
         private double originalDpiX;
         private double originalDpiY;
-        
-
-        [DllImport("BlurCpp.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "GaussianHorizontalPassCXX")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GaussianHorizontalPassCXX(
-            [In] byte[] src,
-            [Out] byte[] result,
-            [In] uint[] kernel,
-            int kernel_size,
-            int width,
-            int height,
-            int row_start,
-            int row_end);
-
-        [DllImport("BlurAsm.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "GaussianHorizontalPassASM")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GaussianHorizontalPassASM(
-            [In] byte[] src,
-            [Out] byte[] result,
-            [In] uint[] kernel,
-            int kernel_size,
-            int width,
-            int height,
-            int row_start,
-            int row_end);
-        public MainWindow()
+        private void ProcessingMethod_Checked(object sender, RoutedEventArgs e)
         {
-            InitializeComponent();
+            if (sender is RadioButton radioButton)
+            {
+                if (radioButton.Tag?.ToString() == "ASM")
+                {
+                    blurStrategy = new HorizontalPassASM();
+                }
+                else if (radioButton.Tag?.ToString() == "CXX")
+                {
+                    blurStrategy = new HorizontalPassCXX();
+                }
+            }
         }
 
         /// <summary>
@@ -193,8 +180,6 @@ namespace BlurApp.GUI
             }
         }
 
-
-
         /// <summary>
         /// Genates a descrete 1D Gaussian kernel based on the provided sigma value.
         /// </summary>
@@ -317,12 +302,9 @@ namespace BlurApp.GUI
                         int row_end = (thread_index == num_threads - 1) ? height : row_start + rows_per_thread;
 
                         // Call the Gaussian blur pass algorithm
-                        if (!GaussianHorizontalPassASM(src, tmp_result,
-                                kernel, kernel.Length,
-                                width, height,
-                                row_start, row_end))
+                        if (!blurStrategy.Run(src, tmp_result, kernel, kernel.Length, width, height, row_start, row_end))
                         {
-                            throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
+                            throw new InvalidOperationException($"The image processing algorithm rejected the input.");
                         }
 
                         // Transform the assigned rows into columns 
