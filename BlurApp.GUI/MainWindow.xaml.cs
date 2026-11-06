@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 2.0                                                                      //
+// Wersja: 2.1                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -52,7 +52,16 @@ namespace BlurApp.GUI
             int row_end);
 
         [DllImport("BlurAsm.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "GaussianHorizontalPassASM")]
-        private static extern int GaussianHorizontalPassASM();
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GaussianHorizontalPassASM(
+            [In] byte[] src,
+            [Out] byte[] result,
+            [In] uint[] kernel,
+            int kernel_size,
+            int width,
+            int height,
+            int row_start,
+            int row_end);
         public MainWindow()
         {
             InitializeComponent();
@@ -162,9 +171,6 @@ namespace BlurApp.GUI
         private async void ProcessButton_Click(object sender, RoutedEventArgs e)
         {
             if (originalPixels is null) return;
-
-            int test = GaussianHorizontalPassASM();
-            System.Diagnostics.Debug.WriteLine("ASM test: " + test);
 
             ProcessButton.IsEnabled = false;
 
@@ -311,7 +317,7 @@ namespace BlurApp.GUI
                         int row_end = (thread_index == num_threads - 1) ? height : row_start + rows_per_thread;
 
                         // Call the Gaussian blur pass algorithm
-                        if (!GaussianHorizontalPassCXX(src, tmp_result,
+                        if (!GaussianHorizontalPassASM(src, tmp_result,
                                 kernel, kernel.Length,
                                 width, height,
                                 row_start, row_end))
