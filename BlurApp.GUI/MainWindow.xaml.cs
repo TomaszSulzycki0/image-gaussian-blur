@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 2.2                                                                      //
+// Wersja: 2.3                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -39,6 +39,17 @@ namespace BlurApp.GUI
         private int originalHeight;
         private double originalDpiX;
         private double originalDpiY;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+        }
+
+        /// <summary>
+        /// Method called when a processing method button is checked
+        /// </summary>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
         private void ProcessingMethod_Checked(object sender, RoutedEventArgs e)
         {
             if (sender is RadioButton radioButton)
@@ -50,6 +61,7 @@ namespace BlurApp.GUI
                 else if (radioButton.Tag?.ToString() == "CXX")
                 {
                     blurStrategy = new HorizontalPassCXX();
+
                 }
             }
         }

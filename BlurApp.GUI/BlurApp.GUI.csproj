@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <EnableUnmanagedDebugging>true</EnableUnmanagedDebugging>
+  </PropertyGroup>
+
+  <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
@@ -16,11 +20,18 @@
     <NativeAsmPdb>$(MSBuildProjectDirectory)\..\x64\$(Configuration)\BlurAsm.Library.pdb</NativeAsmPdb>
   </PropertyGroup>
 
+  <ItemGroup>
+    <UpToDateCheckInput Include="$(NativeBlurDll)" />
+    <UpToDateCheckInput Include="$(NativeBlurPdb)" Condition="Exists('$(NativeBlurPdb)')" />
+    <UpToDateCheckInput Include="$(NativeAsmDll)" />
+    <UpToDateCheckInput Include="$(NativeAsmPdb)" Condition="Exists('$(NativeAsmPdb)')" />
+  </ItemGroup>
+
   <Target Name="CopyBlurCppLibrary" AfterTargets="Build">
-    <Copy SourceFiles="$(NativeBlurDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeBlurDll)')" />
-    <Copy SourceFiles="$(NativeBlurPdb)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeBlurPdb)')" />
-    <Copy SourceFiles="$(NativeAsmDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeAsmDll)')" />
-    <Copy SourceFiles="$(NativeAsmPdb)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(NativeAsmPdb)')" />
+    <Copy SourceFiles="$(NativeBlurDll)" DestinationFolder="$(OutDir)" Condition="Exists('$(NativeBlurDll)')" />
+    <Copy SourceFiles="$(NativeBlurPdb)" DestinationFolder="$(OutDir)" Condition="Exists('$(NativeBlurPdb)')" />
+    <Copy SourceFiles="$(NativeAsmDll)" DestinationFolder="$(OutDir)" Condition="Exists('$(NativeAsmDll)')" />
+    <Copy SourceFiles="$(NativeAsmPdb)" DestinationFolder="$(OutDir)" Condition="Exists('$(NativeAsmPdb)')" />
   </Target>
 
 </Project>

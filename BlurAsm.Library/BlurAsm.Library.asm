@@ -7,7 +7,7 @@
 ;//                                                                                  //
 ;// Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 ;// Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-;// Wersja: 1.2                                                                      //
+;// Wersja: 1.3                                                                      //
 ;//                                                                                  //
 ;//////////////////////////////////////////////////////////////////////////////////////
 
@@ -42,6 +42,7 @@
 ;   +50h kernel_center
 ;	+54h row_offset
 ;	+58h pixel_index
+;	+60h kernel_weight_sum_baseline
 
 .code
 GaussianHorizontalPassASM proc
@@ -68,15 +69,6 @@ mov eax, dword ptr [rsp+0C0h]      ; row_end
 mov dword ptr [rsp+2Ch], eax
 
 ; Validate the arguments.
- mov rax, qword ptr [rsp+00h]
- test rax, rax
- jz invalid_arguments
- mov rax, qword ptr [rsp+08h]
- test rax, rax
- jz invalid_arguments
-mov rax, qword ptr [rsp+10h]
-test rax, rax
-jz invalid_arguments
 cmp dword ptr [rsp+18h], 1
 jl invalid_arguments
 test byte ptr [rsp+18h], 1
@@ -101,6 +93,20 @@ dec eax										; eax <- kernel_size - 1
 shr eax, 1									; eax <- (kernel_size - 1) / 2
 mov dword ptr [rsp+50h], eax				; save kernel_center on the stack
 
+xor eax, eax								; acumulator for sum
+xor ecx, ecx								; counter for kernel_weight_sum
+mov rdx, qword ptr [rsp+10h]				; kernel address
+
+kernel_weight_sum_loop:						; for each value in kernel
+cmp ecx, dword ptr [rsp+18h]				; if ecx >= kernel_size exit the loop
+jge kernel_weight_sum_done
+add eax, dword ptr [rdx+rcx*4]				; sum += kernel[ecx]
+inc ecx										; increment the counter
+jmp kernel_weight_sum_loop
+
+kernel_weight_sum_done:
+mov qword ptr [rsp+60h], rax				; save kernel_weight_sum_baseline on the stack
+
 row_loop:									; for each row assigned to this thread
 mov eax, dword ptr [rsp+28h]				; eax <- row_start
 cmp eax, dword ptr [rsp+2Ch]				; set row_start >= row_end flag
@@ -113,10 +119,10 @@ mov dword ptr [rsp+54h], eax				; save row_offset (row_start * width * 4) on the
 
 mov dword ptr [rsp+30h], 0					; save x (pixel number) on the stack
 
-x_loop:										; for each pixel in the row
+left_edge_loop:								; for each pixel in left edge region
 mov eax, dword ptr [rsp+30h]				; eax <- x (pixel number)
-cmp eax, dword ptr [rsp+20h]				; set x >= width flag
-jge next_row								; if x >= width exit the loop
+cmp eax, dword ptr [rsp+50h]				; set x >= kernel_center flag
+jge main_image_loop							; if x >= kernel_center exit the loop
 
 											; (eax has x)
 shl eax, 2									; eax <- x * 4 
@@ -147,8 +153,6 @@ add eax, dword ptr [rsp+30h]				; eax <- k - kernel_center + x = neighbor_x
 
 cmp eax, 0									; set neighbor_x < 0 flag
 jl next_kernel								; if neighbor_x < 0 exit the loop
-cmp eax, dword ptr [rsp+20h]				; set neighbor_x >= width flag
-jge next_kernel								; if neighbor_x >= width exit the loop
 
 mov r8, qword ptr [rsp+10h]					; r8 <- kernel
 mov ecx, dword ptr [rsp+38h]				; ecx <- k
@@ -191,7 +195,160 @@ mov al, byte ptr [r9+rcx]					; al <- src[pixel_index + 3] (alpha channel)
 mov byte ptr [r8+rcx], al					; store the alpha channel in result[pixel_index + 3]
 
 inc dword ptr [rsp+30h]						; increment x (pixel number)
-jmp x_loop									; go to next pixel in the row
+jmp left_edge_loop							; go to next pixel in the row
+
+main_image_loop:							; for each pixel in the main region
+mov eax, dword ptr [rsp+50h]				; eax <- kernel_center
+mov ecx, dword ptr [rsp+20h]				; ecx <- width
+sub ecx, eax								; ecx <- width - kernel_center
+mov eax, dword ptr [rsp+30h]				; eax <- x		
+cmp eax, ecx								; if x >= width - kernel_center
+jge right_edge_loop
+
+											; (eax has x)
+shl eax, 2									; eax <- x * 4 
+add eax, dword ptr [rsp+54h]				; eax <- row_offset + (x * 4) = pixel_index (the acctual address of the pixel)
+mov dword ptr [rsp+58h], eax				; save pixel_index on the stack
+
+mov dword ptr [rsp+34h], 0					; save channel number on the stack
+
+channel_loop_main:							; for each channel
+mov eax, dword ptr [rsp+34h]				; eax <- channel number
+cmp eax, 3									; set channel >= 3 flag
+jge copy_alpha_main							; if channel >= 3 exit the loop
+
+xor eax, eax								; create 0
+mov qword ptr [rsp+40h], rax				; clear sum
+
+mov dword ptr [rsp+38h], 0					; save kernel index k on the stack
+
+kernel_loop_main:							; for each value in kernel
+mov eax, dword ptr [rsp+38h]				; eax <- k
+cmp eax, dword ptr [rsp+18h]				; set k >= kernel_size flag
+jge store_channel_main						; if k >= kernel_size exit the loop
+
+											; (eax has k)
+sub eax, dword ptr [rsp+50h]				; eax <- k - kernel_center	
+add eax, dword ptr [rsp+30h]				; eax <- k - kernel_center + x = neighbor_x
+
+mov r8, qword ptr [rsp+10h]					; r8 <- kernel
+mov ecx, dword ptr [rsp+38h]				; ecx <- k
+mov edx, dword ptr [r8+rcx*4]				; rdx <- kernel[k]
+
+											; (eax has neighbor_x)
+mov ecx, eax								; ecx <- neighbor_x
+shl ecx, 2									; ecx <- neighbor_x * 4
+add ecx, dword ptr [rsp+54h]				; ecx <- row_offset + (neighbor_x * 4) = neighbor_pixel_index
+add ecx, dword ptr [rsp+34h]				; ecx <- neighbor_pixel_index + channel
+mov rax, qword ptr [rsp+00h]				; rax <- src
+movzx eax, byte ptr [rax+rcx]				; eax <- src[neighbor_pixel_index + channel]
+											; (rdx has kernel[k])
+imul rax, rdx								; rax <- src[neighbor_pixel_index + channel] * kernel[k]
+add qword ptr [rsp+40h], rax				; sum += src[neighbor_pixel_index + channel] * kernel[k]
+
+inc dword ptr [rsp+38h]						; increment k
+jmp kernel_loop_main						; go to next value in kernel
+
+store_channel_main:							; store the result for the current channel
+mov rax, qword ptr [rsp+40h]				; rax <- sum
+xor edx, edx								; clear edx for division
+div qword ptr [rsp+60h]						; divide sum by kernel_weight_sum_baseline
+mov ecx, dword ptr [rsp+58h]				; ecx <- pixel_index
+add ecx, dword ptr [rsp+34h]				; ecx <- pixel_index + channel
+mov r8, qword ptr [rsp+08h]					; r8 <- result
+mov byte ptr [r8+rcx], al					; store the result in result[pixel_index + channel]
+
+inc dword ptr [rsp+34h]						; increment channel
+jmp channel_loop_main						; go to next channel
+
+copy_alpha_main:							; copy the alpha channel from src to result
+mov ecx, dword ptr [rsp+58h]				; ecx <- pixel_index
+add ecx, 3									; ecx <- pixel_index + 3 (alpha channel)
+mov r8, qword ptr [rsp+08h]					; r8 <- result
+mov r9, qword ptr [rsp+00h]					; r9 <- src
+mov al, byte ptr [r9+rcx]					; al <- src[pixel_index + 3] (alpha channel)
+mov byte ptr [r8+rcx], al					; store the alpha channel in result[pixel_index + 3]
+
+inc dword ptr [rsp+30h]						; increment x (pixel number)
+jmp main_image_loop							; go to next pixel in the row
+
+right_edge_loop:							; for each pixel in right edge region
+mov eax, dword ptr [rsp+30h]				; eax <- x (pixel number)
+cmp eax, dword ptr [rsp+20h]				; set x >= width flag
+jge next_row								; if x >= width exit the loop
+
+											; (eax has x)
+shl eax, 2									; eax <- x * 4 
+add eax, dword ptr [rsp+54h]				; eax <- row_offset + (x * 4) = pixel_index (the acctual address of the pixel)
+mov dword ptr [rsp+58h], eax				; save pixel_index on the stack
+
+mov dword ptr [rsp+34h], 0					; save channel number on the stack
+
+channel_loop_right:							; for each channel
+mov eax, dword ptr [rsp+34h]				; eax <- channel number
+cmp eax, 3									; set channel >= 3 flag
+jge copy_alpha_right						; if channel >= 3 exit the loop
+
+xor eax, eax								; create 0
+mov qword ptr [rsp+40h], rax				; clear sum
+mov qword ptr [rsp+48h], rax				; clear kernel_weight_sum
+
+mov dword ptr [rsp+38h], 0					; save kernel index k on the stack
+
+kernel_loop_right:							; for each value in kernel
+mov eax, dword ptr [rsp+38h]				; eax <- k
+cmp eax, dword ptr [rsp+18h]				; set k >= kernel_size flag
+jge store_channel_right						; if k >= kernel_size exit the loop
+
+											; (eax has k)
+sub eax, dword ptr [rsp+50h]				; eax <- k - kernel_center	
+add eax, dword ptr [rsp+30h]				; eax <- k - kernel_center + x = neighbor_x
+
+cmp eax, dword ptr [rsp+20h]				; set neighbor_x >= width flag
+jge next_kernel_right						; if neighbor_x >= width exit the loop
+
+mov r8, qword ptr [rsp+10h]					; r8 <- kernel
+mov ecx, dword ptr [rsp+38h]				; ecx <- k
+mov edx, dword ptr [r8+rcx*4]				; rdx <- kernel[k]
+add qword ptr [rsp+48h], rdx				; kernel_weight_sum += kernel[k]
+
+											; (eax has neighbor_x)
+mov ecx, eax								; ecx <- neighbor_x
+shl ecx, 2									; ecx <- neighbor_x * 4
+add ecx, dword ptr [rsp+54h]				; ecx <- row_offset + (neighbor_x * 4) = neighbor_pixel_index
+add ecx, dword ptr [rsp+34h]				; ecx <- neighbor_pixel_index + channel
+mov rax, qword ptr [rsp+00h]				; rax <- src
+movzx eax, byte ptr [rax+rcx]				; eax <- src[neighbor_pixel_index + channel]
+											; (rdx has kernel[k])
+imul rax, rdx								; rax <- src[neighbor_pixel_index + channel] * kernel[k]
+add qword ptr [rsp+40h], rax				; sum += src[neighbor_pixel_index + channel] * kernel[k]
+
+next_kernel_right:							; next value in kernel
+inc dword ptr [rsp+38h]						; increment k
+jmp kernel_loop_right						; go to next value in kernel
+
+store_channel_right:						; store the result for the current channel
+mov rax, qword ptr [rsp+40h]				; rax <- sum
+xor edx, edx								; clear edx for division
+div qword ptr [rsp+48h]						; divide sum by kernel_weight_sum
+mov ecx, dword ptr [rsp+58h]				; ecx <- pixel_index
+add ecx, dword ptr [rsp+34h]				; ecx <- pixel_index + channel
+mov r8, qword ptr [rsp+08h]					; r8 <- result
+mov byte ptr [r8+rcx], al					; store the result in result[pixel_index + channel]
+
+inc dword ptr [rsp+34h]						; increment channel
+jmp channel_loop_right						; go to next channel
+
+copy_alpha_right:							; copy the alpha channel from src to result
+mov ecx, dword ptr [rsp+58h]				; ecx <- pixel_index
+add ecx, 3									; ecx <- pixel_index + 3 (alpha channel)
+mov r8, qword ptr [rsp+08h]					; r8 <- result
+mov r9, qword ptr [rsp+00h]					; r9 <- src
+mov al, byte ptr [r9+rcx]					; al <- src[pixel_index + 3] (alpha channel)
+mov byte ptr [r8+rcx], al					; store the alpha channel in result[pixel_index + 3]
+
+inc dword ptr [rsp+30h]						; increment x (pixel number)
+jmp right_edge_loop							; go to next pixel in the row
 
 next_row:									; next row
 inc dword ptr [rsp+28h]						; increment row_start
