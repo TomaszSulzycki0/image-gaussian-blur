@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.5                                                                      //
+// Wersja: 2.3                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -23,32 +23,22 @@ using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using System.Diagnostics;
 
 namespace BlurApp.GUI
 {
 
     public partial class MainWindow : Window
     {
-        private static uint num_threads = 1;
+
+        private HorizontalPassGaussianBlurStrategy blurStrategy = new HorizontalPassCXX();
+        private TimeSpan last_measured_time = TimeSpan.Zero;
+        private int num_threads = 1;
         private byte[]? originalPixels;
         private int originalWidth;
         private int originalHeight;
         private double originalDpiX;
         private double originalDpiY;
-        
-
-        [DllImport("BlurCpp.Library.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "GaussianHorizontalPass")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GaussianHorizontalPass(
-            [In] byte[] src,
-            [Out] byte[] result,
-            [In] uint[] kernel,
-            int kernel_size,
-            int width,
-            int height,
-            int row_start,
-            int row_end);
-
 
         public MainWindow()
         {
@@ -56,12 +46,43 @@ namespace BlurApp.GUI
         }
 
         /// <summary>
+        /// Method called when a processing method button is checked
+        /// </summary>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
+        private void ProcessingMethod_Checked(object sender, RoutedEventArgs e)
+        {
+            if (sender is RadioButton radioButton)
+            {
+                if (radioButton.Tag?.ToString() == "ASM")
+                {
+                    blurStrategy = new HorizontalPassASM();
+                }
+                else if (radioButton.Tag?.ToString() == "CXX")
+                {
+                    blurStrategy = new HorizontalPassCXX();
+
+                }
+            }
+        }
+
+        /// <summary>
+        /// Method called when a thread selection button is checked
+        /// </summary>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
+        private void ThreadButton_Checked(object sender, RoutedEventArgs e)
+        {
+            if (sender is RadioButton radioButton && int.TryParse(radioButton.Tag?.ToString(), out int threads))
+                num_threads = threads;
+        }
+
+        /// <summary>
         /// Method called when dragging a file over the drag & drop field
         /// Used to change the cursor style
         /// </summary>
-        /// 
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
         private void Window_DragOver(object sender, DragEventArgs e)
         {
             e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
@@ -72,8 +93,8 @@ namespace BlurApp.GUI
         /// Method called when dropping a file over the drag & drop field
         /// Used for getting the image data and calling the processing method
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
 
         private void Window_Drop(object sender, DragEventArgs e)
         {
@@ -96,7 +117,6 @@ namespace BlurApp.GUI
 
         /// <summary>
         /// Method for displaying the original image
-        /// 
         /// </summary>
         /// <param name="path"> Path to the image </param>
         private void LoadImage(string path)
@@ -142,6 +162,11 @@ namespace BlurApp.GUI
             StatusText.Text = $"{System.IO.Path.GetFileName(path)}  -  {w} x {h} px";
         }
 
+        /// <summary>
+        /// Handles the click event for the process button.
+        /// </summary>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The event data.</param>
         private async void ProcessButton_Click(object sender, RoutedEventArgs e)
         {
             if (originalPixels is null) return;
@@ -155,6 +180,7 @@ namespace BlurApp.GUI
 
                 byte[] result = await Task.Run(() => Process(originalPixels, originalWidth, originalHeight, sigma));
                 ProcessedImage.Source = ArrayToBitmap(result, originalDpiX, originalDpiY, originalWidth, originalHeight);
+                DataText.Text = $"σ: {sigma:F1}\nthread(s): {num_threads}\ntime: {last_measured_time.TotalMilliseconds} ms";
             }
             catch (Exception ex)
             {
@@ -166,11 +192,8 @@ namespace BlurApp.GUI
             }
         }
 
-
-
         /// <summary>
         /// Genates a descrete 1D Gaussian kernel based on the provided sigma value.
-        /// 
         /// </summary>
         /// <param name="sigma"> Standard deviation.</param>
         /// <param name="kernelSum"> Sum of all weights in the kernel.</param>
@@ -221,62 +244,152 @@ namespace BlurApp.GUI
 
             return intKernel;
         }
-        
-        public static byte[] TransposeImage(byte[] src, int width, int height)
-        {
-            // Result of the transposition
-            var transposed = new byte[src.Length];
 
+        /// <summary>
+        /// Transposes a part of a 1D array representing a BGRA32 image.
+        /// </summary>
+        /// <param name="src">The source image data.</param>
+        /// <param name="dest">The destination image data.</param>
+        /// <param name="width">The width of the image.</param>
+        /// <param name="height">The height of the image.</param>
+        /// <param name="row_start">The starting row for transposition.</param>
+        /// <param name="row_end">The ending row for transposition.</param>
+        /// <returns>The transposed image data.</returns>
+        public static void TransposeImage(byte[] src, byte[] dest, int width, int height, int row_start, int row_end)
+        {
             // Loop over each pixel and transpose the image
-            for (int y = 0; y < height; y++)
+            for (int y = row_start; y < row_end; y++)
             {
                 for (int x = 0; x < width; x++)
                 {
                     int src_index = (y * width + x) * 4;
                     int dest_index = (x * height + y) * 4;
-                    transposed[dest_index] = src[src_index];         // B
-                    transposed[dest_index + 1] = src[src_index + 1]; // G
-                    transposed[dest_index + 2] = src[src_index + 2]; // R
-                    transposed[dest_index + 3] = src[src_index + 3]; // A
+                    dest[dest_index] = src[src_index];         // B
+                    dest[dest_index + 1] = src[src_index + 1]; // G
+                    dest[dest_index + 2] = src[src_index + 2]; // R
+                    dest[dest_index + 3] = src[src_index + 3]; // A
                 }
             }
-            return transposed;
         }
-        private static byte[] Process(byte[] src, int width, int height, double sigma)
+
+        /// <summary>
+        /// Performs a single pass of Gaussian blur followed by transposition on the image data using multiple threads.    
+        /// </summary>
+        /// <param name="src"> The source image data.</param>
+        /// <param name="dest"> The destination image data.</param>
+        /// <param name="threads"> The array of threads to use.</param>
+        /// <param name="kernel"> The Gaussian kernel.</param>
+        /// <param name="width"> The width of the image.</param>
+        /// <param name="height"> The height of the image.</param>
+        /// <exception cref="ArgumentException"></exception>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="AggregateException"></exception>
+        private void SinglePassAndTranspose(byte[] src, byte[] dest, Thread[] threads, uint[] kernel, int width, int height)
         {
+            // Validate the number of threads
+            if (num_threads > height)
+                throw new ArgumentException("Number of threads cannot exceed image height.");
+
+            // Prepare an array to hold exceptions
+            Exception?[] exceptions = new Exception?[num_threads];
+
+            // The number of rows each thread will process
+            int rows_per_thread = height / num_threads;
+
+            // The result of blur pass
+            var tmp_result = new byte[4 * width * height];
+
+            // Perform the Gaussian blur and transpose using multiple threads
+            for (int i = 0; i < num_threads; i++)
+            {
+                int thread_index = i;
+
+                // Construct a new thread
+                threads[i] = new Thread(() =>
+                {
+                    try
+                    {
+                        // Based on the threads index calculate which rows it should process
+                        int row_start = thread_index * rows_per_thread;
+                        int row_end = (thread_index == num_threads - 1) ? height : row_start + rows_per_thread;
+
+                        // Call the Gaussian blur pass algorithm
+                        if (!blurStrategy.Run(src, tmp_result, kernel, kernel.Length, width, height, row_start, row_end))
+                        {
+                            throw new InvalidOperationException($"The image processing algorithm rejected the input.");
+                        }
+
+                        // Transform the assigned rows into columns 
+                        TransposeImage(tmp_result, dest, width, height, row_start, row_end);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Safely capture exception thrown in different threads
+                        exceptions[thread_index] = ex;
+                    }
+                });
+
+                // Start the thread
+                threads[i].Start();
+            }
+
+            // Wait for all threads to finish their work
+            for (int i = 0; i < num_threads; i++)
+            {
+                threads[i].Join();
+            }
+
+            // If any thread threw - throw here
+            foreach (var ex in exceptions)
+            {
+                if (ex != null)
+                    throw new AggregateException("Image processing failed.", ex);
+            }
+        }
+
+        /// <summary>
+        /// Main processing method that applies Gaussian blur to the input image data using a separable convolution approach.
+        /// </summary>
+        /// <param name="src">The source image data.</param>
+        /// <param name="width">The width of the image.</param>
+        /// <param name="height">The height of the image.</param>
+        /// <param name="sigma">The standard deviation for the Gaussian kernel.</param>
+        /// <returns>The blurred image data.</returns>
+        /// <exception cref="InvalidOperationException"></exception>
+        private byte[] Process(byte[] src, int width, int height, double sigma)
+        {
+            // Validate the input parameters
+            if (src == null || src.Length != width * height * 4)
+                throw new InvalidOperationException("Invalid source image data.");
+
+            // Generate the Gaussian kernel based on the provided sigma value
             uint[] kernel = Generate1DKernel(sigma);
 
-            var result_horizontal = new byte[4 * width * height];
+            // Prepare arrays for intermediate and final results
+            var transposed_result_horizontal = new byte[4 * width * height];
+            var final_result = new byte[4 * width * height];
 
-            int row_start = 0;
-            int row_end = height;
+            // Create an array of threads for parallel processing
+            Thread[] threads = new Thread[num_threads];
 
-            if (!GaussianHorizontalPass(src, result_horizontal, 
-                    kernel, kernel.Length, 
-                    width, height, 
-                    row_start, row_end))
-            {
-                throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
-            }
+            // Start the timer here to measure just the algorithm
+            long start_time = Stopwatch.GetTimestamp();
 
-            var transposed_result_horizontal = TransposeImage(result_horizontal, width, height);
-            var result_vertical = new byte[4 * width * height];
+            // Perform the first pass of Gaussian blur and transpose the result
+            SinglePassAndTranspose(src, transposed_result_horizontal, threads, kernel, width, height);
 
-            row_end = width;
-            if (!GaussianHorizontalPass(transposed_result_horizontal, result_vertical,
-                    kernel, kernel.Length,
-                    height, width, 
-                    row_start, row_end))
-            {
-                throw new InvalidOperationException($"The C++ image processing DLL rejected the input.");
-            }
+            // Perform the second pass of Gaussian blur and transpose the result back to the original orientation
+            // We swap the width and height parameters because the image is transposed
+            SinglePassAndTranspose(transposed_result_horizontal, final_result, threads, kernel, height, width);
 
-            return TransposeImage(result_vertical, height, width);
+            // Stop the stopwatch just after finishing algorithm
+            last_measured_time = Stopwatch.GetElapsedTime(start_time);
+
+            return final_result;
         }
         
         /// <summary>
-        /// Method used to convert a BGRA32 bitmap to 1D array
-        /// 
+        /// Method used to convert a BGRA32 bitmap to 1D array.
         /// </summary>
         /// <param name="source"> Input bitmap </param>
         /// <returns> 1D array </returns>
@@ -295,8 +408,7 @@ namespace BlurApp.GUI
         }
 
         /// <summary>
-        /// Normalize any BMP format (8-bit, 24-bit, 32-bit...) to BGRA32
-        /// 
+        /// Normalize any BMP format (8-bit, 24-bit, 32-bit...) to BGRA32.
         /// </summary>
         /// <param name="source"> Input BMP </param>
         /// <returns></returns>

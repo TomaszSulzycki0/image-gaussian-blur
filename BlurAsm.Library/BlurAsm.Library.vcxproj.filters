@@ -30,4 +30,14 @@
       <Filter>Pliki źródłowe</Filter>
     </ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="BlurAsm.Library.def">
+      <Filter>Pliki nagłówkowe</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <MASM Include="BlurAsm.Library.asm">
+      <Filter>Pliki źródłowe</Filter>
+    </MASM>
+  </ItemGroup>
 </Project>
