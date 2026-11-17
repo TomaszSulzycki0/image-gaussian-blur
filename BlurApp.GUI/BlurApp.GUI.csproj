@@ -21,6 +21,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Remove="Carl_Friedrich_Gauss.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Carl_Friedrich_Gauss.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
     <UpToDateCheckInput Include="$(NativeBlurDll)" />
     <UpToDateCheckInput Include="$(NativeBlurPdb)" Condition="Exists('$(NativeBlurPdb)')" />
     <UpToDateCheckInput Include="$(NativeAsmDll)" />
