@@ -29,6 +29,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <UpToDateCheckInput Include="$(NativeBlurDll)" />
     <UpToDateCheckInput Include="$(NativeBlurPdb)" Condition="Exists('$(NativeBlurPdb)')" />
     <UpToDateCheckInput Include="$(NativeAsmDll)" />

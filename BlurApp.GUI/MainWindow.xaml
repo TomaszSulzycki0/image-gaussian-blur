@@ -8,7 +8,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.7                                                                      //
+// Wersja: 1.8                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 -->
@@ -38,6 +38,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -279,7 +280,46 @@
                 </Style>
             </Button.Style>
         </Button>
-        
+
+        <!-- Run Analysis button -->
+        <Button x:Name="RunAnalysisButton" Grid.ColumnSpan="3" Grid.Row="5" Content="Run Analysis" Width="110"
+        HorizontalAlignment="Center" Margin="10,0,10,0" Padding="12,5"
+         Click="RunAnalysisButton_Click">
+            <Button.Style>
+                <Style TargetType="Button">
+                    <Setter Property="Background" Value="{StaticResource SubmitButtonEnabled}" />
+                    <Setter Property="Foreground" Value="{StaticResource TextColor}" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="2">
+                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Margin="{TemplateBinding Padding}"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter TargetName="ButtonBorder" Property="Background"
+                                        Value="{StaticResource SubmitButtonDisabled}" />
+                                    </Trigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="ButtonBorder" Property="BorderBrush"
+                                        Value="{StaticResource SubmitButtonDisabled}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Button.Style>
+        </Button>
+
         <!-- After processing data -->
         <TextBlock x:Name="DataText" FontSize="14" Grid.Column="2"
                    Grid.Row="3" Grid.RowSpan="2"
