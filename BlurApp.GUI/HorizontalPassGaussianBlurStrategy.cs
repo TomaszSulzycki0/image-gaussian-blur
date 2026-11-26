@@ -7,7 +7,7 @@
 //                                                                                  //
 // Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 // Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-// Wersja: 1.0                                                                      //
+// Wersja: 1.1                                                                      //
 //                                                                                  //
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -20,6 +20,18 @@ namespace BlurApp.GUI
 {
     internal interface HorizontalPassGaussianBlurStrategy
     {
+        /// <summary>
+        /// Method used for performing a single pass of the bluring algorithm.
+        /// </summary>
+        /// <param name="src"> The input array of bytes (pixels).</param>
+        /// <param name="result"> The output array of bytes (pixels).</param>
+        /// <param name="kernel"> The kernel aa a 1D array of uints.</param>
+        /// <param name="kernel_size"> The size of the kernel array. Positive number.</param>
+        /// <param name="width"> The width of the input image. Positive number.</param>
+        /// <param name="height"> The height of the input image. Positive number.</param>
+        /// <param name="row_start"> The index of the row where the algorithm should start. Positive number. </param>
+        /// <param name="row_end"> The index of the row where the algorithm should end. Should be greater than row_start.</param>
+        /// <returns></returns>
         bool Run(
             [In] byte[] src,
             [Out] byte[] result,

@@ -153,6 +153,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <Optimization>MinSpace</Optimization>
     </ClCompile>
     <MASM>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>

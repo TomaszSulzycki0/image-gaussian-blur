@@ -7,8 +7,10 @@
 ;//                                                                                  //
 ;// Temat: Narzędzie do edycji zdjęć za pomocą rozmycia Gaussowskiego                //
 ;// Opis algorytmu: Implementacja rozmycia Gaussowskiego dla obrazów bitmapowych     //
-;// Wersja: 1.0                                                                      //
+;// Wersja: 1.1                                                                      //
 ;//                                                                                  //
 ;//////////////////////////////////////////////////////////////////////////////////////
 LIBRARY BlurASM
+
+; ASM implementation of the algorithm.
 EXPORTS GaussianHorizontalPassASM
